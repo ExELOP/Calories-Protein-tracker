@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calories & Protein Tracker - Web App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['system-ui', 'sans-serif'] },
+                    colors: {
+                        brand: { 400: '#facc15', 500: '#eab308' },
+                        dark: { 950: '#000000', 900: '#0a0a0a', 800: '#111111', 700: '#222222' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #000000; color: #ffffff; }
+        
+        .glass-card {
+            background-color: #0a0a0a;
+            border: 1px solid #222222;
+            border-radius: 16px;
+            transition: border-color 0.3s ease;
+        }
+        .glass-card:hover { border-color: #333333; }
+
+        .input-field {
+            width: 100%;
+            background-color: #111111;
+            border: 1px solid #333333;
+            color: #ffffff;
+            padding: 14px;
+            border-radius: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .input-field:focus { border-color: #eab308; }
+        .input-field::placeholder { color: #555555; }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #333333; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555555; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 selection:bg-brand-500 selection:text-black">
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <header class="flex justify-between items-center glass-card p-6">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-white">
+                    Calories & Protein Intake <span class="text-brand-500">Tracker</span>
+                </h1>
+                <p class="text-neutral-500 text-sm mt-1 font-medium tracking-wide uppercase">
+                    Phase: Lean Bulk <span class="mx-2 text-neutral-700">|</span> Offline Web App
+                </p>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <div class="glass-card p-6 flex flex-col justify-center relative overflow-hidden">
+                <p class="text-xs font-bold text-neutral-500 uppercase tracking-widest mb-2">Calories Consumed</p>
+                <p class="text-4xl font-black text-white" id="cal-text">0 <span class="text-lg text-neutral-600 font-medium">/ 2,600</span></p>
+                <div class="w-full bg-dark-800 h-2.5 rounded-full mt-6 overflow-hidden">
+                    <div id="cal-bar" class="bg-brand-500 h-full rounded-full shadow-[0_0_15px_rgba(250,204,21,0.6)] transition-all duration-1000 ease-out" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="glass-card p-6 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-neutral-500 uppercase tracking-widest mb-2">Protein Target</p>
+                    <p class="text-4xl font-black text-white" id="pro-text">0g <span class="text-lg text-neutral-600 font-medium">/ 150g</span></p>
+                    <p class="text-sm text-brand-500 mt-2 font-semibold">Muscle building phase</p>
+                </div>
+                <div class="h-24 w-24 relative">
+                    <canvas id="proDoughnut"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <div class="lg:col-span-1 glass-card p-6 md:p-8 h-fit">
+                <h2 class="text-xl font-bold mb-6 text-white flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-brand-500 animate-pulse"></span> Log a Meal
+                </h2>
+                <form id="macro-form" class="space-y-5">
+                    <div>
+                        <label class="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">Description</label>
+                        <input type="text" id="m-name" required placeholder="e.g. Chicken breast & rice" class="input-field">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">Calories</label>
+                            <input type="number" id="m-cals" required placeholder="0" class="input-field">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">Protein (g)</label>
+                            <input type="number" id="m-pro" required placeholder="0" class="input-field">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-brand-500 text-black font-extrabold py-3.5 rounded-xl hover:bg-brand-400 transition-all active:scale-95 mt-2 cursor-pointer">
+                        Save Entry
+                    </button>
+                </form>
+            </div>
+
+            <div class="lg:col-span-2 glass-card p-6 md:p-8 flex flex-col h-[400px]">
+                <h2 class="text-xl font-bold mb-6 text-white">Today's Log</h2>
+                <div id="meal-list" class="flex-1 overflow-y-auto pr-2 space-y-3">
+                    </div>
+            </div>
+        </div>
+
+        <div class="glass-card p-6 h-80">
+            <h3 class="text-xs font-bold text-neutral-500 uppercase tracking-widest mb-4">7-Day Calorie Trend</h3>
+            <div class="h-full pb-6">
+                <canvas id="calLineChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. STATE & CONFIG ---
+        const goalCals = 2600;
+        const goalPro = 150;
+        const todayDate = new Date().toDateString();
+        
+        let meals = [];
+        let totalCals = 0;
+        let totalPro = 0;
+        
+        // --- 2. CHART INSTANCES ---
+        let proDoughnutChart;
+        let calLineChart;
+        const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
+        const historicalCals = [1900, 2100, 2050, 2200, 2400, 2500]; // Dummy past data
+
+        // Set global chart defaults
+        Chart.defaults.color = '#737373';
+        Chart.defaults.font.family = 'system-ui, sans-serif';
+
+        // --- 3. INITIALIZATION & STORAGE ---
+        function initApp() {
+            const savedDate = localStorage.getItem('wt_date');
+            if (savedDate === todayDate) {
+                meals = JSON.parse(localStorage.getItem('wt_meals')) || [];
+            } else {
+                localStorage.setItem('wt_date', todayDate);
+                localStorage.setItem('wt_meals', JSON.stringify([]));
+            }
+            
+            initCharts();
+            updateUI();
+        }
+
+        // --- 4. CORE LOGIC ---
+        function updateUI() {
+            // Calculate totals
+            totalCals = meals.reduce((acc, meal) => acc + meal.cals, 0);
+            totalPro = meals.reduce((acc, meal) => acc + meal.pro, 0);
+            
+            // Update Text
+            document.getElementById('cal-text').innerHTML = `${totalCals.toLocaleString()} <span class="text-lg text-neutral-600 font-medium">/ ${goalCals.toLocaleString()}</span>`;
+            document.getElementById('pro-text').innerHTML = `${totalPro}g <span class="text-lg text-neutral-600 font-medium">/ ${goalPro}g</span>`;
+            
+            // Update Progress Bar
+            const calPercent = Math.min((totalCals / goalCals) * 100, 100);
+            document.getElementById('cal-bar').style.width = `${calPercent}%`;
+
+            // Update Charts
+            proDoughnutChart.data.datasets[0].data = [totalPro, Math.max(goalPro - totalPro, 0)];
+            proDoughnutChart.update();
+
+            calLineChart.data.datasets[0].data[6] = totalCals > 0 ? totalCals : null;
+            calLineChart.update();
+
+            renderList();
+        }
+
+        function renderList() {
+            const listEl = document.getElementById('meal-list');
+            if (meals.length === 0) {
+                listEl.innerHTML = `<div class="h-full flex items-center justify-center text-neutral-600 text-sm italic">No meals logged today yet.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = meals.map((meal, index) => `
+                <div class="group bg-dark-800 border border-dark-700 hover:border-[#444444] p-4 rounded-xl flex justify-between items-center transition-all">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <p class="font-bold text-white capitalize">${meal.name}</p>
+                            <span class="text-[10px] bg-dark-700 text-neutral-400 px-2 py-0.5 rounded-full">${meal.time}</span>
+                        </div>
+                        <p class="text-sm text-neutral-500">
+                            <span class="text-brand-500 font-semibold">${meal.cals} kcal</span> • ${meal.pro}g protein
+                        </p>
+                    </div>
+                    <button onclick="deleteMeal(${index})" class="text-neutral-600 hover:text-red-500 transition-colors p-2 opacity-0 group-hover:opacity-100 focus:opacity-100 outline-none" title="Delete Entry">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // --- 5. ACTIONS ---
+        document.getElementById('macro-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nameEl = document.getElementById('m-name');
+            const calsEl = document.getElementById('m-cals');
+            const proEl = document.getElementById('m-pro');
+
+            const newMeal = {
+                name: nameEl.value,
+                cals: parseInt(calsEl.value) || 0,
+                pro: parseInt(proEl.value) || 0,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+
+            meals.unshift(newMeal); // Add to top
+            localStorage.setItem('wt_meals', JSON.stringify(meals));
+            
+            updateUI();
+            this.reset();
+            nameEl.focus();
+        });
+
+        window.deleteMeal = function(index) {
+            meals.splice(index, 1);
+            localStorage.setItem('wt_meals', JSON.stringify(meals));
+            updateUI();
+        };
+
+        // --- 6. CHART SETUP ---
+        function initCharts() {
+            // Doughnut Chart
+            const ctxDoughnut = document.getElementById('proDoughnut').getContext('2d');
+            proDoughnutChart = new Chart(ctxDoughnut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Consumed', 'Remaining'],
+                    datasets: [{
+                        data: [0, goalPro],
+                        backgroundColor: ['#eab308', '#1a1a1a'],
+                        borderWidth: 0,
+                        cutout: '80%'
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                }
+            });
+
+            // Line Chart
+            const ctxLine = document.getElementById('calLineChart').getContext('2d');
+            calLineChart = new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Calories',
+                        data: [...historicalCals, null],
+                        borderColor: '#eab308',
+                        backgroundColor: 'rgba(234, 179, 8, 0.1)',
+                        fill: true, tension: 0.4, borderWidth: 3, 
+                        pointRadius: 4, pointBackgroundColor: '#000', pointBorderColor: '#eab308', pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { 
+                        x: { grid: { display: false }, border: { display: false } },
+                        y: { suggestedMin: 1500, grid: { color: '#1a1a1a' }, border: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // Start the app
+        initApp();
+    </script>
+</body>
+</html>
